@@ -56,6 +56,7 @@ class Bot:
     def __init__(self):
         self.cfg = load_config()
         self.st = State()
+        footage.load_links(self.st)
         self.ai = Brain(self.cfg)
         self.owner = os.getenv("TELEGRAM_ADMIN_ID", "").strip() or self.st.d["owner"]
         self.fast, self.slow = queue.Queue(), queue.Queue()  # быстрые дела (разговор, бриф) и ролики
@@ -383,11 +384,9 @@ class Bot:
                 footage.fetch(u, c)
             else:
                 source.download(u, c)
-        env = "FOOTAGE_" + re.sub(r"\W", "_", c["slug"]).upper()
-        self.say(f"✅ Видео в папке кампании: {len(footage.files(c))}. Нажми «🎬 Ролик из футажа» или «✂️ Нарезать видео»."
-                 + (f"\n\n☁️ Облако раз в 5 часов стирает видео. Чтобы я скачивал их сам, добавь ссылку в секреты GitHub под именем "
-                    f"<code>{env}</code> (Settings → Secrets and variables → Actions). Сам я ссылку с ключом нигде не храню."
-                    if cloud.ON and not os.getenv(env) else ""))
+            footage.remember(self.st, c["slug"], [u])  # только после удачи: битую ссылку не храним
+        self.say(f"✅ Видео в папке кампании: {len(footage.files(c))}. Нажми «🎬 Ролик из футажа» или «✂️ Нарезать видео».\n"
+                 "Ссылку запомнил: если видео сотрётся, скачаю сам.")
 
     def _brief(self, url: str, note: str, images: list[bytes], files: dict | None = None,
                box: list | None = None) -> None:
@@ -439,6 +438,9 @@ class Bot:
             if c:
                 shutil.rmtree(footage.folder(c), ignore_errors=True)
                 campaign.delete(slug)
+                name = footage.env_name(slug)
+                self.st.d["links"].pop(name, None)
+                os.environ.pop(name, None)
             if self.st.d["active"] == slug:
                 self.st.d["active"] = "free"
             self.say("🗑 Кампания стёрта. Пришли правила новой — или просто видео, нарежу без кампании.")
@@ -548,7 +550,10 @@ class Bot:
         keys = []
         for u in urls:
             try:
-                keys += [self._plan(v)["vod"]["key"] for v in source.from_url(u)]
+                for v in source.from_url(u):
+                    if v.get("src") and footage.is_dropbox(u):  # ссылка с ключом лежит отдельно, а не в рецептах роликов
+                        v["src"] = "env:" + footage.remember(self.st, v["key"], [u])
+                    keys.append(self._plan(v)["vod"]["key"])
             except Exception as e:
                 log(f"   ссылка: {type(e).__name__}: {e}")
                 self.say("⚠️ Не открыл видео по ссылке. " + (

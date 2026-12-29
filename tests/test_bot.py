@@ -9,7 +9,7 @@ from pathlib import Path
 
 from bot import (brain, campaign, cloud, edit, fix, footage, jury, learn, main, pipeline, rules, source, state, studio,
                  tg)
-from bot.util import load_config
+from bot.util import load_config, redact
 
 state.PATH = Path(tempfile.mkdtemp()) / "state.json"  # память — отдельная, настоящую не трогаем
 SENT, EDITS = [], []
@@ -250,6 +250,21 @@ def quick():
     run()
     assert not B.st.d["todo"]
     pipeline.split = split
+    # ссылка на видео: запомнилась, из журнала вырезана, после перезапуска видео скачивается заново
+    name = footage.remember(B.st, "zz-link", ["https://www.dropbox.com/s/x/v.mp4?rlkey=SECRET"])
+    assert name == "FOOTAGE_ZZ_LINK" and "SECRET" not in redact("ошибка https://www.dropbox.com/s/x/v.mp4?rlkey=SECRET")
+    os.environ.pop(name)
+    footage.load_links(B.st)
+    asked, download = [], source.download
+    source.download = lambda u, c: asked.append(u)
+    footage.ensure({"slug": "zz-link"}, lambda s: None)
+    try:
+        source.restore({"kind": "folder", "path": "footage/_inbox/none.mp4", "src": f"env:{name}", "title": "t"}, pipeline.FREE, lambda s: None)
+    except RuntimeError:
+        pass
+    assert len(asked) == 2 and all("SECRET" in u for u in asked)
+    source.download = download
+    os.environ.pop(name)
     # память облака: шифруется и открывается только тем же токеном
     old = os.environ.get("TELEGRAM_BOT_TOKEN")
     os.environ["TELEGRAM_BOT_TOKEN"] = "1:test"

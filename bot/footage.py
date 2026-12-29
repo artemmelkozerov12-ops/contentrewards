@@ -35,13 +35,38 @@ def is_dropbox(url: str) -> bool:
     return u.scheme == "https" and (u.hostname or "") in ("dropbox.com", "www.dropbox.com")
 
 
+def env_name(key: str) -> str:
+    return "FOOTAGE_" + re.sub(r"\W", "_", key).upper()
+
+
+def remember(st, key: str, urls: list[str]) -> str:
+    """Запомнить ссылки на видео кампании или одного ролика. Лежат в памяти бота (в облаке она зашифрована) и в окружении —
+    поэтому util.redact вырезает их из журнала. В Gemini ссылки не попадают."""
+    name = env_name(key)
+    old = st.d["links"].get(name, "").split()
+    st.d["links"][name] = os.environ[name] = " ".join(dict.fromkeys(old + urls))
+    return name
+
+
+def load_links(st) -> None:
+    """При запуске: ссылки из памяти — в окружение, а ссылки кампаний из .env — в память (чтобы переехали в облако)."""
+    for k, v in os.environ.items():
+        if k.startswith("FOOTAGE_") and v.strip():
+            st.d["links"].setdefault(k, v.strip())
+    for k, v in st.d["links"].items():
+        os.environ.setdefault(k, v)
+
+
 def ensure(camp: dict, say=log) -> None:
-    """Если видео ещё нет, а ссылка лежит в .env — скачать."""
-    url = os.getenv((camp.get("sources") or {}).get("footage_env")
-                    or "FOOTAGE_" + re.sub(r"\W", "_", camp["slug"]).upper(), "").strip()
-    if url and not files(camp):
-        say("⬇️ Скачиваю футаж кампании из Dropbox — это может занять много времени…")
-        say(f"✅ Скачал видео: {fetch(url, camp)}")
+    """Если видео кампании на диске нет, а ссылка известна — скачать."""
+    urls = (os.getenv((camp.get("sources") or {}).get("footage_env") or "", "") or os.getenv(env_name(camp["slug"]), "")).split()
+    if urls and not files(camp):
+        from . import source
+
+        say("⬇️ Скачиваю футаж кампании — это может занять много времени…")
+        for u in urls:
+            source.download(u, camp)
+        say(f"✅ Видео скачано: {len(files(camp))}")
 
 
 def fetch(url: str, camp: dict) -> int:

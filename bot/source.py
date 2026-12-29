@@ -156,8 +156,7 @@ def from_url(url: str) -> list[dict]:
     new = [p for p in footage.files(INBOX) if p not in before]
     if not new:
         raise RuntimeError("Нового видео по ссылке нет — если ты его уже присылал, оно в «✂️ Нарезать видео».")
-    src = {} if footage.is_dropbox(url) else {"src": url}  # ссылка Dropbox — с ключом, её не запоминаем
-    return [{**footage.vod(p), **src} for p in new]
+    return [{**footage.vod(p), "src": url} for p in new]
 
 
 def restore(vod: dict, camp: dict, say=log) -> None:
@@ -172,7 +171,8 @@ def restore(vod: dict, camp: dict, say=log) -> None:
             (ROOT / vod["path"]).write_bytes(data)
     elif src:
         say("⬇️ Скачиваю видео заново…")
-        download(src, INBOX)
+        for u in os.getenv(src[4:], "").split() if src.startswith("env:") else [src]:
+            download(u, INBOX)
     else:
         footage.ensure(camp, say)
     if not (ROOT / vod["path"]).exists():

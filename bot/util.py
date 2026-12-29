@@ -55,9 +55,9 @@ def redact(text: str) -> str:
     """Вырезать значения секретов из любой строки перед выводом."""
     text = str(text)
     for name in SECRET_NAMES + tuple(k for k in os.environ if k.startswith("FOOTAGE_")):  # ссылки с ключом
-        value = os.getenv(name)
-        if value and len(value) >= 6:
-            text = text.replace(value, "***")
+        for value in os.getenv(name, "").split():  # в FOOTAGE_… может быть несколько ссылок
+            if len(value) >= 6:
+                text = text.replace(value, "***")
     return text
 
 

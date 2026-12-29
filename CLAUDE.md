@@ -22,7 +22,7 @@ Python, ffmpeg, Whisper локально (`en`), Gemini free, OpenCV (<5), Teleg
 ## Запуск
 - Бот: `python -m bot.main` (ключи в `.env`: TELEGRAM_BOT_TOKEN, GEMINI_API_KEY, необязательно GROQ_API_KEY; хозяин — кто первым нажал /start
   или TELEGRAM_ADMIN_ID). Не запускать две копии с одним токеном: бот работает в облаке → локально не включать.
-- Облако: `.github/workflows/bot.yml`; секреты — в GitHub (все `FOOTAGE_…` подхватываются сами); выключить — переменная BOT_OFF = true.
+- Облако: `.github/workflows/bot.yml`; секреты — в GitHub; ссылки на видео хозяин присылает в Telegram; выключить — переменная BOT_OFF = true.
 - Без Telegram: `python -m bot.proto --campaign gentle-monster [--vod <id>] [--tricks podcast_zoom,proof,question] [--demo]`; раскадровка: `python -m bot.sheet out/<ролик>.mp4`.
 - Python: своё окружение `.venv` (`.venv\Scripts\python.exe`); deno ставится туда же (нужен yt-dlp для YouTube).
 
@@ -34,7 +34,7 @@ Python, ffmpeg, Whisper локально (`en`), Gemini free, OpenCV (<5), Teleg
 - `bot/cloud.py` — облако: зашифрованная память в ветке `memory`; `python -m bot.cloud push | pull | log`.
 - `bot/campaign.py` — бриф по ссылке/скриншотам → `campaigns/<slug>.yaml` (draft / live / ended).
 - `bot/pack.py` — пакет кампании `campaigns/<slug>/` (`texts.json` — одобренные тексты, `prompt.md` — правила бренда).
-- `bot/footage.py` — видео из папки `footage/<slug>/` и по ссылке Dropbox (ссылка — секрет, только в `.env`).
+- `bot/footage.py` — видео из папки `footage/<slug>/` и по ссылке Dropbox (ссылка — секрет: в `state.json → links`, в облаке зашифрована; не логировать и не отдавать Gemini).
 - `tests/` — проверки без ключей: `python -m tests.test_pack`, `python -m tests.test_bot` (`--video <файл>` — настоящий монтаж).
 - `footage/_inbox/` — видео без кампании; `out/examples/` — примеры монтажа.
 - `bot/source.py` — откуда футаж: папка, YouTube и Kick; список, лучшие места, скачивание куска.
