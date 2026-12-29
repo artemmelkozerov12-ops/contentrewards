@@ -1,7 +1,6 @@
 """Общие мелочи: конфиг, .env, логи без секретов, HTTP с повторами."""
 from __future__ import annotations
 
-import json
 import os
 import random
 import sys
@@ -30,13 +29,6 @@ def load_dotenv(path: Path = ROOT / ".env") -> None:
                 continue
             key, value = line.split("=", 1)
             os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
-    try:  # GitHub Actions: все секреты одной строкой, чтобы новые FOOTAGE_… работали без правки workflow
-        extra = json.loads(os.environ.pop("ALL_SECRETS", "") or "{}")
-    except ValueError:
-        extra = {}
-    for k, v in extra.items():
-        if k in SECRET_NAMES or k.startswith("FOOTAGE_"):
-            os.environ.setdefault(k, v.strip())
     for name in SECRET_NAMES + ("TELEGRAM_ADMIN_ID",):
         if os.getenv(name) is not None:
             os.environ[name] = os.environ[name].strip()
