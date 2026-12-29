@@ -3,6 +3,8 @@ name: Content Rewards Bot
 on:
   schedule:
     - cron: "*/30 * * * *"   # запасной будильник (GitHub выполняет его редко); главное — самоперезапуск в конце
+  push:
+    branches: [main]          # новый код — запустить (если бот уже работает, начнёт со следующего запуска)
   workflow_dispatch:          # кнопка «Run workflow»
 
 permissions:
