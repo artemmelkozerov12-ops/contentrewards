@@ -1,0 +1,11 @@
+.env
+work/
+out/
+__pycache__/
+.venv/
+footage/
+# личное: в репозиторий не попадает, в облако едет зашифрованным (ветка memory)
+state.json
+state.tmp
+campaigns/
+bot.log

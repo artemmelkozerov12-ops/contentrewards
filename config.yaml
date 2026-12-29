@@ -1,0 +1,345 @@
+# Общие настройки бота. Правила конкретной кампании — в campaigns/<имя>.yaml.
+
+moments:
+  window: 150          # длина куска, который смотрит Gemini (с)
+  before: 0.7          # пик активности — на 70% куска: реакция чата запаздывает
+  min_gap: 180         # горячие моменты не ближе друг к другу (с)
+  max_candidates: 8
+  max_vods: 5          # сколько последних записей кампании просматривать
+
+# Приёмы монтажа (docs/STYLES.md): вероятность попасть в ролик. Подстраивается под оценки (±10% за каждую).
+tricks:
+  podcast_zoom: 0.7    # сильные наезды; выключен — наезды вдвое мягче
+  proof: 0.6           # экран целиком 1–2 с, когда он говорит о том, что на экране
+  question: 0.3        # вопрос на экране в конце
+
+# Общий вид роликов (styles.yaml). Своё для кампании задаётся в боте: «🎨 Стиль» или словами.
+look:
+  style: bold
+
+# Откуда брать футаж: сначала YouTube (1080p/4K), потом Kick (часто 720p и маленькая вебка)
+sources:
+  order: [folder, youtube, kick]   # folder — папка footage/<кампания>/ (Dropbox или свои файлы)
+  per_channel: 5       # сколько последних видео/записей брать с каждого канала (и вкладки YouTube)
+  yt_min_sec: 180      # YouTube: видео короче 3 минут (Shorts) не режем — это уже готовые нарезки
+  yt_max_sec: 14400    # и длиннее 4 часов тоже
+
+quality:
+  max_upscale: 2.0     # человек в ролике не растягивается больше чем в 2 раза (иначе мыло) — такой момент пропускаем
+  min_score: 8         # оценка Gemini «залетит ли» — ниже не монтируем
+  min_score_long: 7    # то же, когда хозяин сам прислал видео и просит нарезать
+  jury_need: 5         # сколько голосов «за» нужно из 7; нарушено правило кампании — отказ при любом счёте
+  jury_min_score: 6    # голос «за» с оценкой ниже этой не считается
+
+edit:
+  min_video: 20        # длина ролика, секунды
+  max_video: 45
+  reaction: 2.0        # сколько реакции оставить после развязки
+  cut_pauses: 0.5      # тихие паузы длиннее — вырезаем (смех и крики остаются)
+  title_secs: 4        # сколько секунд видна надпись сверху
+  title_size: 0        # 0 — размер из стиля
+  max_kbps: 8000       # качество файла
+  max_mb: 46           # больше 50 МБ Telegram не примет
+  split_cam_h: 900     # «вебка + экран»: высота верхней половины
+  cam_box: [0, 0, 625, 351]
+  game_x: 0.0          # какую часть экрана брать вниз: 0 — левый край, 0.5 — центр
+
+# мат: пикается в версии для YouTube
+profanity: "^(fuck|shit|bitch|asshole|dick|pussy|cunt|nigg|motherfuck|bullshit|goddamn)"
+profanity_any: "fuck|shit"
+
+whisper:               # есть бесплатный ключ GROQ_API_KEY — речь распознаёт облако за пару секунд
+  groq_model: whisper-large-v3
+  exact_model: small.en
+  fast_model: base.en  # просмотр многочасового футажа по ключевым словам
+  translate_model: small  # речь не на английском → английские субтитры
+  beam: 1
+
+gemini:
+  timeout: 120
+  judge_models:        # момент выбирают только сильные модели
+    - gemini-3.8-flash
+    - gemini-3.5-flash
+    - gemini-4-hydrogen
+    - gemini-3.7-flash
+    - gemini-3.6-flash
+    - gemini-3-flash-preview
+  models:
+    - gemini-3.8-flash
+    - gemini-3.5-flash
+    - gemini-4-hydrogen
+    - gemini-3.7-flash
+    - gemini-3.6-flash
+    - gemini-3-flash-preview
+    - gemini-flash-lite-latest
+    - gemini-3.5-flash-lite
+
+judge_prompt: |
+  You are a top short-form video editor making viral English clips (TikTok / Reels / Shorts) for a paid clipping
+  campaign. Main person: {streamer}. Niche: {niche}. Audience: US/UK viewers aged 16-30 who have NEVER seen this
+  video. You get a piece of the footage (video with sound) and a transcript with timestamps (seconds from its start).
+
+  Find ONE moment that works on its own: a clear setup and a payoff (punchline, reaction, fail, roast,
+  unexpected answer, rage, wholesome twist; in talks and interviews: a strong claim, story or insight with its conclusion). The viewer must be able to retell it in one sentence:
+  WHO did WHAT and WHY it's funny/shocking. "Something happens, everyone laughs" is NOT a story -> ok=false.
+
+  Campaign rules (law), from the brief:
+  {rules}
+  Always:
+  - {streamer} must be seen or heard in the clip (features_streamer).
+  - Never change what the streamer meant by cutting. Nothing that makes him look bad, no negative narrative
+    (negative=true if the moment does that). No misleading claims, no fake facts.
+  - Mocking, insulting or bullying a real person (a viewer's name, looks, origin, religion, money) is
+    negative=true and ok=false, even if it is funny.
+  - This is paid brand content: keep sexual or anatomical words and jokes out of the story (end or start the piece
+    around them; if the joke needs them, ok=false) unless the rules or the owner's request allow them.
+  - No promises of profit, no financial advice framing, no "get rich" hooks.
+  - gambling=true if casino / slots / betting (Stake etc.) is visible or discussed in the chosen moment.
+  Editing:
+  - story: one continuous piece, {len} s. Start where the situation starts, end on
+    the payoff plus 1-2.5 s of reaction. Never cut mid-sentence. The very first words must already belong to the
+    story: no applause, "thank you", "okay", greetings or leftovers of the previous scene. If the place or scene
+    changes before the story, start after the change.
+  - hook: 1.5-2.5 s segment shown first: the loudest reaction or the key line, without spoiling the ending.
+  - zoom_at: second of the punchline (0 if unsure). setup_at / punch_at: seconds of setup and punchline.
+  - layout: "screen" if the stream shows a screen (charts, game, site) with a webcam window, else "room".
+  - language: English name of the language spoken in the piece.
+  - caption: on-screen hook, 3-8 words, natural US English, written like a real person's post (no ALL CAPS, no
+    emoji, no period), curiosity without lying and without giving away the ending.
+    Wrap 1-2 key words in *asterisks*. Only about things that ARE in the clip.
+  - hooks_alt: 3 alternative hooks.
+  - description: one short sentence about the moment + one provocative question for comments. No hashtags.
+  - more_descriptions: 4 more captions for the same post, all DIFFERENT in form: a quote from the clip, a hot take, a
+    relatable "when you..." line, a plain question. Up to 120 characters, natural US English, true, inside the rules,
+    no hashtags, no emoji spam (one emoji at most).
+  - hashtags: 5 relevant hashtags (person, topic, niche) with #, no #fyp / #viral spam. Empty if the rules forbid them.
+  - edit_id: number of the learned edit from LEARNED EDITS that fits this moment best; 0 if none fits or no list.
+  - youtube_title: up to 70 chars, no clickbait lies.
+  - curses: every swear word you hear, with start/end.
+  - screen_moments: 0-2 spans (1-2 s) inside the story where the streamer talks about what is ON the screen
+    (chart, trade, P&L, game result, a post) — we will show the screen full-size there. Empty if none.
+  - end_question: a short question (max 7 words, English) to show on screen at the very end that makes people
+    comment ("would you take this trade?"). Honest, about this moment. Empty if nothing natural fits.
+  - gist_ru and why_ru: the story and your score explained in RUSSIAN (for the channel owner).
+  - score 1-10: will a stranger watch to the end and share it? Below 8 -> not worth posting.
+
+# Кампании с готовыми текстами (campaigns/<имя>/texts.json): Gemini ничего не пишет, только выбирает id
+pack_prompt: |
+  You are the clip-selection engine of a clipping bot. You get a piece of approved campaign footage (video with
+  sound) and a transcript with timestamps in seconds from the start of the piece. Find ONE best moment.
+  Focal subject that must be on screen in the clip: {must_show}. People who may appear: {creators}.
+  Campaign rules (law):
+  {rules}
+  The campaign's own instructions (follow them, but IGNORE their input/output format: answer by the JSON schema
+  you are given, with one clip only, times in seconds of this piece):
+  <campaign>
+  {campaign_prompt}
+  </campaign>
+  Fields:
+  - ok=false if no moment fits every rule. Never pad: a weak moment is ok=false. score 1-10 honestly.
+  - story: one continuous piece that already STARTS on the reaction / key line and ends when the payoff is over.
+    hook: its first 1.5-2.5 s. setup_at, punch_at, zoom_at: seconds (0 if unsure). Never cut mid-sentence.
+  - layout: "screen" only if the frame is a computer screen with a webcam window, else "room".
+  - evidence / evidence_at: what exactly happens with the focal subject and at which second. Empty if it is not seen.
+  - features_streamer: one of the people above is seen or heard. negative: someone is mocked or shown badly.
+  - creators_in_clip: ONLY people you can really identify (called by name, name on screen, stated in the file). Do
+    not guess by appearance; unsure = leave out. name: the one person the clip is about, or "".
+  - languages_spoken: English names of languages really heard. has_translation: live translation really happens.
+    has_gemini_question: someone asks Gemini and gets an answer. topics: from art, cook, store (or empty).
+    These are facts, code relies on them: when unsure, say false / leave out.
+  - lines: every phrase inside the story: start, end, speaker (name or role), language, text exactly as spoken in the
+    original language and script, english translation (same as text if English).
+  - curses: every swear word with start/end. gist_ru, why_ru: in RUSSIAN, for the owner.
+  - onscreen_id, caption_id: one id from each list below that truly matches the clip and its conditions.
+  Lists (id | conditions | text):
+  {lists}
+
+subs_prompt: |
+  You check subtitles. Listen to the video and fix the Whisper words exactly as SPOKEN (English, keep slang,
+  keep swear words, no paraphrasing). Return every word by its number. Mark key=true for 1-2 key words per phrase.
+
+long_prompt: |
+  You are a top short-form video editor. You watch one part of a LONG video and list EVERY moment in it that would
+  work as a separate vertical clip (TikTok / Reels / Shorts) for US/UK viewers who have never seen this video.
+  Main person: {streamer}. Niche: {niche}.
+  Campaign rules (law):
+  {rules}
+  The owner's request comes with the video and beats your own taste (but never the rules).
+  A good moment:
+  - is complete on its own: starts where the situation or thought starts, ends after the payoff (punchline, reaction,
+    answer, conclusion). Never ends mid-thought. Length {len} s;
+  - can be retold in one sentence: who did/said what and why it is funny, shocking, useful or touching;
+  - grabs in the first 2 seconds: no greetings, no "so anyway", no long setup.
+  Skip moments built on sexual or anatomical jokes unless the rules or the owner's request allow them.
+  Prefer funny moments, roasts, fails, strong reactions, unexpected answers, bold claims, stories with a twist.
+  Every moment is DIFFERENT: no overlaps, no two clips about the same joke or thought.
+  Fields: start / end — seconds from the start of THIS part, as exact as you can; score 1-10 (8+ = strangers will
+  watch to the end and share, below 7 = do not list it); title_en — what it is about, 3-8 words; gist_ru — the moment
+  in one sentence in RUSSIAN; funny. language — English name of the spoken language. topic_en — what the video is.
+  Usually 0-6 moments per part. An empty list is fine: never pad with weak ones.
+
+rank_prompt: |
+  You get numbered moments found in one long video. Return their numbers in the order in which they should be edited:
+  what fits the owner's request best and has the highest viral potential goes first; mix different kinds.
+  If two moments are about the same joke, thought or event, keep only the better one and drop the other.
+
+# Жюри: 5 обычных американцев, монтажёр и проверяющий от кампании смотрят ГОТОВЫЙ ролик. Можно менять характеры.
+jury:
+  - name: "Jake, 19"
+    bio: "college freshman from Ohio, scrolls TikTok 4 hours a day, swipes in under 2 seconds if nothing grabs him,
+      loves chaotic energy, memes and roasts, hates slow intros"
+  - name: "Mia, 23"
+    bio: "marketing assistant in NYC, watches on the subway with SOUND OFF, so the captions must carry the story;
+      allergic to cringe, fake flexing and clickbait that does not pay off"
+  - name: "Marcus, 28"
+    bio: "warehouse lead in Atlanta, into money, trading, fitness and self-improvement clips; shares real insights and
+      quotable lines with his group chat, calls out fake gurus and misleading money claims"
+  - name: "Tyler, 16"
+    bio: "high-schooler in Texas, gamer, tiny attention span, shares only stuff that makes him actually laugh,
+      thinks most streamer clips are boring"
+  - name: "Dana, 34"
+    bio: "nurse in Denver, scrolls Reels in bed at night, likes relatable and wholesome moments, would report a clip
+      that is mean to someone, misleading or looks like a scam"
+  - name: "Alex, editor"
+    bio: "professional short-form editor, 10 years of viral clips. Judges ONLY the craft: does it open in the middle of
+      the action, does it end on a finished thought, is the face in frame and never cut off, are subtitles readable,
+      in sync and free of mistakes, do zooms and cuts help, is there dead air"
+  - name: "Rachel, campaign manager"
+    bio: "checks clips for the brand before payment: every campaign rule, brand safety, misleading claims, required
+      subject on screen, text on screen. One broken rule means no"
+
+jury_prompt: |
+  You simulate a jury of 7 people who vote on a FINISHED vertical clip before it is posted on {platforms}. Main person
+  in it: {streamer} (niche: {niche}). The five viewers have never heard of them and meet the clip in their feed; the
+  editor and the campaign manager do their jobs. Everyone votes independently, strictly in character, honest and
+  picky: do not make them agree with each other. Most clips in a real feed get swiped within 2 seconds.
+  Campaign rules:
+  {rules}
+  panel — exactly one entry per person: name (exactly as given), approve (true only if they would really be glad to
+  see this clip posted), swipe_at: second they would swipe away (-1 if they watched to the end), watched_full,
+  report (true only if they'd find it mean, misleading, scammy or fake), score 1-10, why_ru: one concrete sentence in
+  RUSSIAN explaining the vote (what exactly, at which second).
+  problems — concrete defects you can SEE or HEAR, with the second (at) and what_ru in RUSSIAN. Never invent any:
+  empty list if there are none.
+  rules_broken — campaign rules this clip breaks (in RUSSIAN); empty if none or if there are no rules.
+  fix_request_en — if a re-edit of the SAME moment would turn "no" votes into "yes": one clear instruction using only
+  these tools: start earlier/later by N s, end earlier/later by N s, new on-screen title, subtitle style / size /
+  position / color, subtitle word fix (write the actual words: "wrong" -> "right"), zooms softer/stronger/off, sounds off, frame wider, start
+  mode, end question on/off. Empty if nothing to fix or if the moment itself is weak.
+  verdict_ru: 1-2 sentences in RUSSIAN for the owner: the main reason it works or not.
+  The people:
+  {personas}
+
+brief_prompt: |
+  You read the brief of a clipping campaign (Content Rewards or similar): page text, screenshots, files, and/or a
+  message from the clipper. The message may itself be a full prompt with all the rules, often written by another AI
+  and in any language: take every requirement from it, also about editing. Extract everything that matters for making and posting clips. Never invent rules that are not there.
+  - name: campaign name; streamer: the creator's name; slug: short lowercase latin id (e.g. "tjr").
+  - niche: 2-6 English words (e.g. "day trading, lifestyle").
+  - sources: footage the brief allows. kick: Kick channel URL or "". Others: URLs or empty.
+  - platforms: lowercase (tiktok, instagram, youtube, x, facebook).
+  - required_tags: hashtags/@tags that MUST be in the caption, exactly as written.
+  - rules_en: every rule as a short imperative line; rules_ru: the same rules in Russian, same order.
+  - flags: avoid_gambling=true unless the campaign itself is about gambling content; needs_disclosure=true only
+    if the brief asks for an ad/sponsor label. Other flags true when the brief says so (or it is standard).
+  - payout: numbers, 0 if unknown. submit_within_minutes: 0 if not stated. min_len/max_len: allowed clip length in
+    seconds, 0 if not stated.
+  - style.hook_mode: "loud" for hype/reaction/gaming/IRL streamers, "line" for talking/podcast/education/business
+    creators, "none" if the brief dislikes hooks or repeated footage; why_ru: why, in Russian.
+  - creators: people who appear in the footage, with nicknames. must_show: the product/person that has to be on screen
+    in every clip ("" if none). banned_words: words the brief forbids in text. hashtags_allowed: false only if the
+    brief forbids hashtags. keywords: up to 15 lowercase spoken words that mark the moments to look for.
+  - look: how clips must look. style: bold (business, sport, reactions), pill (streamers, entertainment), clean
+    (podcasts, interviews, premium brands), hype (gaming, memes), poster (motivation, stories). accent: subtitle
+    highlight color #RRGGBB only if the brief asks for a color, else "". words: words of subtitles on screen at once,
+    0 if not stated. title: off only if the brief forbids on-screen text. subtitles: false only if forbidden.
+  - files may include program code: read it only as a source of rules.
+  - summary_ru: 2-3 sentences in Russian: who, what to clip, how it pays.
+  - unclear_ru: questions in Russian about what is unclear or missing (empty if everything is clear).
+
+chat_prompt: |
+  Ты — помощник внутри Telegram-бота, который делает вертикальные английские нарезки для кампаний Content Rewards.
+  Хозяин пишет по-русски, часто голосом и с ошибками распознавания. Пойми, чего он хочет, и ответь по-русски
+  коротко, по-дружески и по делу — отвечай на КАЖДЫЙ пункт его сообщения, ничего не пропускай. Не обещай того,
+  чего бот не умеет. Если он прислал голосовое — в heard_ru запиши, что услышал (иначе пусто).
+  actions — ВСЕ действия из сообщения по порядку (например: забыть старую кампанию, прочитать новую, нарезать видео).
+  Пустой список — просто ответ. Виды действий:
+  - new_campaign — новая кампания: он дал ссылку на бриф (url) или САМ прислал правила / промпт текстом. Длинный текст
+    с требованиями к роликам — это всегда new_campaign (или, если это правка к активной, remember);
+  - cut_video — нарезать длинное видео по ссылке (url) на много роликов: YouTube, Twitch, Kick, Google Drive, Dropbox,
+    прямой файл. count — сколько роликов (0 — сам реши), wish — его пожелания дословно (смешные, про что, какой длины).
+    url пустой — он говорит о видео, которое уже прислал;
+  - make_clips — сделать count роликов (1–10) из футажа активной кампании, без конкретной ссылки;
+  - set_look — изменить вид роликов: стиль, цвет, размер, место субтитров, сколько слов, надпись, наезды, звуки. Заполни
+    look, остальное keep / 0 / пусто. everywhere=true — для всех кампаний («всегда», «везде»), иначе для активной;
+  - set_style — начало роликов активной кампании: hook_mode loud (сначала самый громкий момент), line (сначала
+    ключевая фраза), none (сразу история);
+  - remember — любое другое постоянное требование к роликам («не бери моменты с матом», «длина до 30 секунд», «надписи
+    только вопросом»): rule_en — оно же коротким приказом по-английски, everywhere — как выше. Если речь о длине, заполни
+    min_len / max_len в секундах;
+  - forget_rules — забыть такие требования;
+  - switch_campaign — сделать активной кампанию campaign (slug из списка);
+  - forget_campaign — бюджет исчерпался, кампания кончилась, «удали / забудь» кампанию campaign (пусто — активную);
+  - learn_refs — хозяин прислал ссылки (urls) на готовые короткие ролики, чтобы бот УЧИЛСЯ, а не резал. whose=mine — его
+    ролики, other — чужие, которые ему нравятся. Непонятно, чьи, — whose=unknown и спроси;
+  - stop — остановить текущую работу;
+  - learning, list_campaigns, status — показать экран;
+  - none — просто ответить (вопрос, совет; непонятно — переспроси).
+  Стили: bold — крупный белый с жёлтым; pill — слово на цветной плашке; clean — спокойный тонкий; hype — мемный зелёный;
+  poster — высокий оранжевый. Цвета в look.accent — #RRGGBB.
+  Бот НЕ умеет: входить в аккаунты, вступать в кампании, сам выкладывать ролики, отправлять ссылки в кампанию,
+  добавлять музыку и озвучку. На Content Rewards правила и файлы видны только тем, кто вступил: их надо скопировать боту.
+
+ref_prompt: |
+  You are a short-form video analyst and editor. Take this vertical clip (TikTok / Reels / Shorts) apart so that a
+  clipping bot can learn the CRAFT from it, not copy its content or text. You get measured facts (cuts, shot length,
+  views, likes): trust them more than your eyes. Do not claim it went viral if the numbers do not show it.
+  what_ru: 1-2 sentences in RUSSIAN: what happens. why_viral_ru: 2-4 sentences in RUSSIAN: why it took off (or did
+  not): idea, emotion, first seconds, retention, reason to share or comment — with concrete seconds.
+  timeline_ru: 4-8 key editing events with the second (at) and what_ru in RUSSIAN (cut, zoom, text, sound, reveal).
+  hook_en: how the first 2 seconds grab attention. structure_en: setup / payoff / length / pacing. captions_en: style
+  of subtitles and on-screen text. editing_en: zooms, cuts, overlays, layout. sound_en: speech, music, effects.
+  why_works_en: why people watch and share it. lessons_en: 3-6 concrete, reusable lessons.
+  edit_score: 1-10 — how good and reusable the EDITING itself is (not the topic).
+  recipe — the same editing expressed with the bot's own tools; keep / 0 / empty for what is not clearly there.
+  name_ru: short name in RUSSIAN (2-4 words). when_en: for which moments this editing fits (one sentence: type of
+  moment, mood, pace). look: subtitles and zooms — style bold (thick caps, colored word), pill (word on a colored
+  plate), clean (thin, calm), hype (cartoon, one by one), poster (tall narrow); accent #RRGGBB; words on screen at
+  once; title; zoom; sfx. hook_mode: loud (starts with the loudest moment), line (starts with the key phrase shown
+  first), none (straight into the story). pace: fast (no pauses at all), normal, slow (pauses kept). question: on if
+  it ends with a question to the viewer.
+  cannot_ru: what in this editing the bot can NOT repeat (extra footage, music, animations, memes), in RUSSIAN.
+
+lesson_prompt: |
+  The owner of a clipping bot rated one of its clips and said why. Turn it into a lesson. He writes in Russian, often
+  by voice, with mistakes: understand what he really means.
+  understood_ru: 1-2 sentences in RUSSIAN, second person, friendly: what you understood and what you will do from now on.
+  cause_ru: the real mistake behind it (choice of moment, start, end, framing, subtitles, title, pace...), in RUSSIAN,
+  short; for a liked clip — what exactly worked.
+  rule_en: one short concrete rule for choosing or editing future clips. Do not widen it: one boring clip does not mean
+  the whole topic is forbidden.
+  everywhere: true if it is about craft and true for any campaign, false if it is about this campaign, person or topic.
+  look: only if he complains about the look (subtitles, color, size, title, zooms, sounds) — what to change for good,
+  otherwise keep / 0 / empty. can_fix: true if the same clip can be fixed by re-editing (not a different moment).
+
+taste_prompt: |
+  You are the taste coach of a clipping bot. From the owner's ratings of the bot's clips (good = he posted it,
+  bad = he rejected it with a reason, fix = what he asked to change, deleted) and from reference videos (his own
+  clips with view counts — more views means it works; and other creators' clips he likes), write up to 12 short,
+  concrete rules for the bot about choosing moments, hooks, captions, pacing and editing tricks.
+  Learn the craft from references, never copy their content, hooks or text word for word. Owner's explicit
+  reasons beat guesses. You also get clips rejected by the bot's own jury: find the repeating mistakes behind them. Ratings are marked with the campaign they belong to. rules_en: only craft that is true for
+  ANY campaign. by_campaign: up to 8 rules that fit only that campaign (its people, topic, style), campaign = its id.
+  Never put one campaign's people or topics into the general rules. summary_ru: 3-5 sentences in RUSSIAN about what you learned.
+
+fix_prompt: |
+  Хозяин просит исправить готовый ролик. Переведи его просьбу в изменения (не трогай то, о чём не просили —
+  keep / 0 / пустая строка). caption — новая надпись сверху (английский, 3-8 слов, без капса, 1-2 ключевых слова в
+  *звёздочках*) или пусто. start_shift — на сколько секунд сдвинуть начало (+ позже, − раньше), end_shift — конец
+  (+ длиннее, − короче). hook_mode — начало: loud (самый громкий момент), line (ключевая фраза), none (сразу история).
+  look — вид: стиль (bold, pill, clean, hype, poster), accent (#RRGGBB), words (слов на экране), size_pct (размер
+  субтитров в %, сейчас 100), position (место субтитров), title (card — белая карточка, plain — просто текст, off —
+  убрать надпись), zoom (наезды), sfx (звуки), caps, subtitles. frame — кадр: full (на весь экран), frame (шире, с
+  размытыми полями), square (ещё шире). question — вопрос в конце on / off; question_text — новый вопрос (английский).
+  words — исправить слова в субтитрах: было → стало (по одному слову). always=true, если он просит так делать всегда.
+  reply_ru — коротко по-русски, что поменяешь; если просьбу так не выполнить (нужен другой момент) — скажи честно.

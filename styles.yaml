@@ -1,0 +1,78 @@
+# Стили монтажа. Цвета — обычные #RRGGBB. Можно добавить свой: скопируй блок и поменяй значения.
+# words — сколько слов на экране; caps — заглавными; mode: color (слово загорается цветом), pill (плашка под словом),
+# karaoke (непроизнесённое бледное), reveal (слова появляются по одному). zoom — сила наездов, sfx — тихие звуки.
+bold:
+  title_ru: "🟡 Bold — крупно и чётко (бизнес, спорт, реакции)"
+  font: Montserrat Black
+  file: Montserrat-Black.ttf
+  size: 82
+  words: 3
+  caps: true
+  mode: color
+  base: '#FFFFFF'
+  accent: '#FFE100'
+  outline: 9
+  shadow: 6
+  zoom: 0.10
+  sfx: true
+  title: card
+pill:
+  title_ru: "🟣 Pill — слово на цветной плашке (развлечения, стримы)"
+  font: Poppins ExtraBold
+  file: Poppins-ExtraBold.ttf
+  size: 78
+  words: 3
+  caps: false
+  mode: pill
+  base: '#FFFFFF'
+  accent: '#7C3AED'
+  outline: 6
+  shadow: 5
+  zoom: 0.10
+  sfx: true
+  title: card
+clean:
+  title_ru: "⚪ Clean — спокойно и дорого (подкасты, интервью, бренды)"
+  font: Poppins SemiBold
+  file: Poppins-SemiBold.ttf
+  size: 64
+  words: 5
+  caps: false
+  mode: karaoke
+  base: '#FFFFFF'
+  accent: '#FFFFFF'
+  outline: 3
+  shadow: 9
+  zoom: 0.05
+  sfx: false
+  title: card
+hype:
+  title_ru: "🔴 Hype — мемно и громко (игры, приколы)"
+  font: Luckiest Guy
+  file: LuckiestGuy-Regular.ttf
+  size: 104
+  words: 2
+  caps: true
+  mode: reveal
+  base: '#FFFFFF'
+  accent: '#39FF14'
+  outline: 11
+  shadow: 7
+  zoom: 0.16
+  sfx: true
+  title: plain
+poster:
+  title_ru: "🟠 Poster — высокий плакатный шрифт (мотивация, истории)"
+  font: Anton
+  file: Anton-Regular.ttf
+  size: 112
+  words: 3
+  caps: true
+  mode: color
+  base: '#FFFFFF'
+  accent: '#FF6B1A'
+  outline: 5
+  shadow: 12
+  zoom: 0.08
+  sfx: false
+  title: plain
